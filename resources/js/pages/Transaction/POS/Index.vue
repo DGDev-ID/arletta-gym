@@ -41,6 +41,7 @@ watch(productSearch, (val) => {
 });
 
 const cart = ref<Record<number, number>>({});
+const productCache = ref<Record<number, any>>({});
 
 const form = useForm({ items: [], payment_method: '', cash_paid: null as number | null, created_by: '' as string });
 
@@ -69,9 +70,20 @@ const notyf = new Notyf({
 
 const products = computed(() => props.products?.data || []);
 
+watch(
+    products,
+    (list) => {
+        for (const p of list) {
+            productCache.value[p.id] = p;
+        }
+    },
+    { immediate: true },
+);
+
 const cartItems = computed(() => {
     return Object.entries(cart.value).map(([productId, qty]) => {
-        const product = products.value.find(p => p.id === Number(productId));
+        const id = Number(productId);
+        const product = products.value.find((p: any) => p.id === id) ?? productCache.value[id];
         return { product, quantity: qty };
     }).filter(i => i.product);
 });
@@ -82,9 +94,11 @@ const changeGym = () => {
     productSearch.value = '';
     router.get('/transaction/pos', { gym_id: selectedGym.value }, { preserveState: true });
     cart.value = {};
+    productCache.value = {};
 };
 
 const inc = (product: any) => {
+    productCache.value[product.id] = product;
     const currentQty = cart.value[product.id] || 0;
     if (currentQty >= product.stock) {
         notyf.error(`Stok ${product.name} hanya tersedia ${product.stock} unit.`);
@@ -538,7 +552,7 @@ function deleteSuccessTransaction(id: number) {
                             </div>
                             <!-- Pagination -->
                             <div class="mt-4 mb-6 px-4">
-                                <Pagination :links="props.successTransactions.links" />
+                                <Pagination :links="props.successTransactions.links" preserveState preserveScroll />
                             </div>
                         </div>
                 </div>
